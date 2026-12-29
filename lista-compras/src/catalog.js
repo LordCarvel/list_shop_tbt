@@ -155,6 +155,7 @@ export const DUMBO_CATALOG = [
       { name: 'Pão', unit: 'Cx' },
       { name: 'Pão Trio' },
       { name: 'Queijo Cheddar', unit: 'Un' },
+      { name: 'Provolone', unit: 'Un' },
     ],
   },
   {

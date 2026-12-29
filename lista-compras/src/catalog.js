@@ -153,6 +153,7 @@ export const DUMBO_CATALOG = [
     title: 'Pães & Queijos',
     items: [
       { name: 'Pão', unit: 'Cx' },
+      { name: 'Pão Trio' },
       { name: 'Queijo Cheddar', unit: 'Un' },
     ],
   },
@@ -218,6 +219,7 @@ export const DUMBO_CATALOG = [
       { name: 'Colherzinha', unit: 'Pct' },
       { name: 'Garfo', unit: 'Pct' },
       { name: 'Faca', unit: 'Pct' },
+      { name: 'Prato Trio' },
       { name: 'Luva', unit: 'Cx' },
     ],
   },

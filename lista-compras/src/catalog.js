@@ -205,7 +205,6 @@ export const DUMBO_CATALOG = [
     title: 'Embalagens',
     items: [
       { name: 'Embalagem', unit: 'Fardo' },
-      { name: 'Pacote', unit: 'Un' },
       { name: 'Sacola', unit: 'Pct' },
       { name: 'Saquinho de Batata', unit: 'Fardo' },
       { name: 'Papel Bandeja', unit: 'Pct' },

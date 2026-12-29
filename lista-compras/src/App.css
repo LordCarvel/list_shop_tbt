@@ -192,6 +192,7 @@
 .category-card {
   padding: 1.1rem;
   display: grid;
+  align-content: start;
   gap: 1rem;
 }
 

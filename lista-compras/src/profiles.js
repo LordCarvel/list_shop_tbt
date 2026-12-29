@@ -1,11 +1,22 @@
 import { DUMBO_CATALOG, TBT_CATALOG } from './catalog'
 
+// O id vem do nome para o historico continuar valido quando a lista muda de
+// ordem. Por isso, nao repita o mesmo nome dentro de uma lista.
+function createItemId(name) {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
 function withItemIds(catalog) {
-  return catalog.map((category, categoryIndex) => ({
+  return catalog.map((category) => ({
     ...category,
-    items: category.items.map((item, itemIndex) => ({
+    items: category.items.map((item) => ({
       ...item,
-      id: `category-${categoryIndex}-item-${itemIndex}`,
+      id: createItemId(item.name),
     })),
   }))
 }
@@ -20,6 +31,7 @@ export const PROFILES = [
     defaultStoreName: 'TBT Gravatá',
     // Chave original da v1: mantem o WhatsApp ja salvo nos celulares.
     contactStorageKey: 'list-shop-tbt:contact',
+    historyStorageKey: 'list-shop-tbt:orders:gravata',
     catalog: withItemIds(TBT_CATALOG),
   },
   {
@@ -28,6 +40,7 @@ export const PROFILES = [
     name: 'Dumbo Burguers',
     defaultStoreName: 'Dumbo Burguers',
     contactStorageKey: 'list-shop-tbt:contact:dumbo',
+    historyStorageKey: 'list-shop-tbt:orders:dumbo',
     catalog: withItemIds(DUMBO_CATALOG),
   },
 ]

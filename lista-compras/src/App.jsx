@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react'
+import {
+  HISTORY_DAYS,
+  getFrequentCatalogItems,
+  readFrequentItems,
+  recordOrder,
+} from './orderHistory'
 import PinPage from './PinPage'
 import { findProfileById } from './profiles'
 import './App.css'
@@ -115,6 +121,7 @@ function collectRequestedGroups(catalog, selections) {
       }
 
       requestedItems.push({
+        id: item.id,
         name: item.name,
         quantity,
         unit: item.unit ?? '',
@@ -152,12 +159,118 @@ function buildWhatsAppMessage(storeName, groups) {
   return lines.join('\n')
 }
 
+function getItemHint(item) {
+  if (!item.orderedDays) {
+    return 'Quantidade zero fica fora do pedido.'
+  }
+
+  return `Pedido em ${item.orderedDays} ${item.orderedDays === 1 ? 'dia' : 'dias'}.`
+}
+
+function CategoryCard({
+  canClear,
+  className = '',
+  items,
+  onAdjust,
+  onClear,
+  onUpdate,
+  selections,
+  status,
+  title,
+}) {
+  return (
+    <article className={`category-card${className ? ` ${className}` : ''}`}>
+      <header className="category-header">
+        <div>
+          <h2>{title}</h2>
+          <p className="category-status">{status}</p>
+        </div>
+
+        {canClear ? (
+          <button
+            type="button"
+            className="mini-button"
+            onClick={onClear}
+          >
+            Zerar
+          </button>
+        ) : null}
+      </header>
+
+      <div className="item-stack">
+        {items.map((item) => {
+          const quantity = selections[item.id]?.quantity ?? ''
+          const numericQuantity = parseQuantity(quantity)
+          const isActive = hasRequestedQuantity(quantity)
+
+          return (
+            <div
+              key={item.id}
+              className={`item-row${isActive ? ' is-active' : ''}`}
+            >
+              <div className="item-copy">
+                <div className="item-title-row">
+                  <span className="item-name">{item.name}</span>
+                  {item.unit ? (
+                    <span className="item-unit">{item.unit}</span>
+                  ) : null}
+                </div>
+                <span className="item-hint">
+                  {isActive
+                    ? 'Entrara no pedido final.'
+                    : getItemHint(item)}
+                </span>
+              </div>
+
+              <div className="quantity-controls">
+                <button
+                  type="button"
+                  className="quantity-stepper-button"
+                  aria-label={`Diminuir quantidade de ${item.name}`}
+                  onClick={() => onAdjust(item.id, -1)}
+                  disabled={numericQuantity <= 0}
+                >
+                  -
+                </button>
+
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={`Quantidade de ${item.name}`}
+                  className="quantity-input"
+                  placeholder="0"
+                  value={quantity}
+                  onChange={(event) =>
+                    onUpdate(item.id, event.target.value)
+                  }
+                />
+
+                <button
+                  type="button"
+                  className="quantity-stepper-button"
+                  aria-label={`Aumentar quantidade de ${item.name}`}
+                  onClick={() => onAdjust(item.id, 1)}
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </article>
+  )
+}
+
 function ShoppingList({ profile, onSwitchProfile }) {
-  const { catalog, contactStorageKey } = profile
+  const { catalog, contactStorageKey, historyStorageKey } = profile
   const [storeName, setStoreName] = useState(
     () => readStoredContact(profile).storeName,
   )
   const [phone, setPhone] = useState(() => readStoredContact(profile).phone)
+  const [frequentItems, setFrequentItems] = useState(() =>
+    readFrequentItems(historyStorageKey),
+  )
   const [search, setSearch] = useState('')
   const [selections, setSelections] = useState(() =>
     createInitialSelections(catalog),
@@ -199,6 +312,7 @@ function ShoppingList({ profile, onSwitchProfile }) {
     return categories
   }, [])
 
+  const frequentCatalogItems = getFrequentCatalogItems(catalog, frequentItems)
   const requestedGroups = collectRequestedGroups(catalog, selections)
   const requestedItemsCount = requestedGroups.reduce(
     (sum, group) => sum + group.items.length,
@@ -216,6 +330,12 @@ function ShoppingList({ profile, onSwitchProfile }) {
       )
     : ''
   const canSend = Boolean(requestedItemsCount && sanitizedPhone)
+
+  function countRequested(items) {
+    return items.filter((item) =>
+      hasRequestedQuantity(selections[item.id]?.quantity ?? ''),
+    ).length
+  }
 
   function updateQuantity(itemId, quantity) {
     setSelections((currentSelections) => ({
@@ -284,6 +404,18 @@ function ShoppingList({ profile, onSwitchProfile }) {
 
     const url = `https://wa.me/${sanitizedPhone}?text=${encodeURIComponent(messagePreview)}`
     window.open(url, '_blank', 'noopener,noreferrer')
+
+    recordOrder(
+      historyStorageKey,
+      requestedGroups.flatMap((group) => group.items.map((item) => item.id)),
+    )
+    setFrequentItems(readFrequentItems(historyStorageKey))
+  }
+
+  const cardProps = {
+    selections,
+    onAdjust: adjustQuantity,
+    onUpdate: updateQuantity,
   }
 
   return (
@@ -351,97 +483,30 @@ function ShoppingList({ profile, onSwitchProfile }) {
         </header>
 
         <main className="catalog-grid" aria-label="Categorias da lista">
+          {!query && frequentCatalogItems.length ? (
+            <CategoryCard
+              className="is-frequent"
+              title="Mais pedidos"
+              status={`Uso diario: os itens mais pedidos nos ultimos ${HISTORY_DAYS} dias`}
+              items={frequentCatalogItems}
+              canClear={countRequested(frequentCatalogItems) > 0}
+              onClear={() => clearCategory(frequentCatalogItems)}
+              {...cardProps}
+            />
+          ) : null}
+
           {filteredCatalog.length ? (
-            filteredCatalog.map((category) => {
-              const requestedInCategory = category.items.filter((item) =>
-                hasRequestedQuantity(selections[item.id]?.quantity ?? ''),
-              ).length
-
-              return (
-                <article key={category.title} className="category-card">
-                  <header className="category-header">
-                    <div>
-                      <h2>{category.title}</h2>
-                      <p className="category-status">
-                        {requestedInCategory} itens com quantidade
-                      </p>
-                    </div>
-
-                    {requestedInCategory > 0 ? (
-                      <button
-                        type="button"
-                        className="mini-button"
-                        onClick={() => clearCategory(category.items)}
-                      >
-                        Zerar
-                      </button>
-                    ) : null}
-                  </header>
-
-                  <div className="item-stack">
-                    {category.visibleItems.map((item) => {
-                      const quantity = selections[item.id]?.quantity ?? ''
-                      const numericQuantity = parseQuantity(quantity)
-                      const isActive = hasRequestedQuantity(quantity)
-
-                      return (
-                        <div
-                          key={item.id}
-                          className={`item-row${isActive ? ' is-active' : ''}`}
-                        >
-                          <div className="item-copy">
-                            <div className="item-title-row">
-                              <span className="item-name">{item.name}</span>
-                              {item.unit ? (
-                                <span className="item-unit">{item.unit}</span>
-                              ) : null}
-                            </div>
-                            <span className="item-hint">
-                              {isActive
-                                ? 'Entrara no pedido final.'
-                                : 'Quantidade zero fica fora do pedido.'}
-                            </span>
-                          </div>
-
-                          <div className="quantity-controls">
-                            <button
-                              type="button"
-                              className="quantity-stepper-button"
-                              aria-label={`Diminuir quantidade de ${item.name}`}
-                              onClick={() => adjustQuantity(item.id, -1)}
-                              disabled={numericQuantity <= 0}
-                            >
-                              -
-                            </button>
-
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              aria-label={`Quantidade de ${item.name}`}
-                              className="quantity-input"
-                              placeholder="0"
-                              value={quantity}
-                              onChange={(event) =>
-                                updateQuantity(item.id, event.target.value)
-                              }
-                            />
-
-                            <button
-                              type="button"
-                              className="quantity-stepper-button"
-                              aria-label={`Aumentar quantidade de ${item.name}`}
-                              onClick={() => adjustQuantity(item.id, 1)}
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </article>
-              )
-            })
+            filteredCatalog.map((category) => (
+              <CategoryCard
+                key={category.title}
+                title={category.title}
+                status={`${countRequested(category.items)} itens com quantidade`}
+                items={category.visibleItems}
+                canClear={countRequested(category.items) > 0}
+                onClear={() => clearCategory(category.items)}
+                {...cardProps}
+              />
+            ))
           ) : (
             <section className="empty-state">
               <p className="eyebrow">Sem resultado</p>

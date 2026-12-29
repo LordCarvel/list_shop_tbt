@@ -195,6 +195,18 @@
   gap: 1rem;
 }
 
+.category-card.is-frequent {
+  grid-column: 1 / -1;
+  border-color: rgba(254, 228, 64, 0.9);
+  background:
+    linear-gradient(180deg, rgba(254, 228, 64, 0.18), transparent 45%),
+    rgba(255, 255, 255, 0.84);
+}
+
+.is-frequent .item-stack {
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
 .category-header {
   display: flex;
   align-items: flex-start;

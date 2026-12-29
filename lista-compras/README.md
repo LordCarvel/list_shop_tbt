@@ -13,6 +13,15 @@ Cada loja abre a propria lista com um PIN. Nome, PIN e itens ficam em:
 O nome da loja e o WhatsApp sao salvos por perfil, em cada aparelho.
 O PIN so escolhe a lista: por ser um site estatico, ele nao protege dados sigilosos.
 
+## Mais pedidos
+
+Ao tocar em "Enviar no WhatsApp", os itens do pedido entram no historico do
+perfil (`src/orderHistory.js`). O topico "Mais pedidos" mostra no topo os 10
+itens pedidos em mais dias diferentes nos ultimos 15 dias. Dias mais antigos sao
+apagados sozinhos.
+
+O historico fica no `localStorage`, ou seja, cada aparelho tem o seu.
+
 ## Scripts
 
 - `npm run dev`

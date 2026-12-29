@@ -211,7 +211,7 @@ export const DUMBO_CATALOG = [
       { name: 'Saquinho de Batata', unit: 'Fardo' },
       { name: 'Papel Bandeja', unit: 'Pct' },
       { name: 'Potinho de Maionese', unit: 'Cx' },
-      { name: 'Saco para Freezer' },
+      { name: 'Saco para Freez' },
     ],
   },
   {

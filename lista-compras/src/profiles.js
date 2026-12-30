@@ -41,6 +41,10 @@ export const PROFILES = [
     defaultStoreName: 'Dumbo Burguers',
     contactStorageKey: 'list-shop-tbt:contact:dumbo',
     historyStorageKey: 'list-shop-tbt:orders:dumbo',
+    // Contagem de estoque: envia quanto tem, inclusive zero, menos os itens
+    // marcados com "Nao enviar".
+    countsStock: true,
+    skippedStorageKey: 'list-shop-tbt:skipped:dumbo',
     catalog: withItemIds(DUMBO_CATALOG),
   },
 ]

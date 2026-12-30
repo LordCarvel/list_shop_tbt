@@ -13,6 +13,12 @@ Cada loja abre a propria lista com um PIN. Nome, PIN e itens ficam em:
 O nome da loja e o WhatsApp sao salvos por perfil, em cada aparelho.
 O PIN so escolhe a lista: por ser um site estatico, ele nao protege dados sigilosos.
 
+## Contagem (Dumbo)
+
+Com `countsStock: true` no perfil, a lista informa quanto tem de cada item. Todos
+vao na mensagem, inclusive com zero, menos os marcados com "Nao enviar". A
+marcacao fica salva no aparelho ate ser desfeita.
+
 ## Mais pedidos
 
 Ao tocar em "Enviar no WhatsApp", os itens do pedido entram no historico do

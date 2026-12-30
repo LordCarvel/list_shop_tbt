@@ -249,6 +249,38 @@
   box-shadow: 0 14px 28px rgba(17, 24, 39, 0.05);
 }
 
+.item-row.is-skipped {
+  background: rgba(17, 24, 39, 0.05);
+}
+
+.item-row.is-skipped .item-name {
+  color: var(--color-gray-deep);
+  text-decoration: line-through;
+}
+
+.item-row.is-skipped .quantity-controls {
+  opacity: 0.5;
+}
+
+.skip-field {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  font-family: var(--font-lato);
+  color: var(--color-gray-deep);
+  cursor: pointer;
+}
+
+.skip-field input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-blue-deep);
+  cursor: pointer;
+}
+
 .item-copy {
   display: grid;
   gap: 0.25rem;

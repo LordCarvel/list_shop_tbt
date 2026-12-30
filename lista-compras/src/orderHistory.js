@@ -89,6 +89,11 @@ export function readFrequentItems(storageKey, today = new Date()) {
   )
 }
 
+// Com mais itens empatados em primeiro do que cabem no topo, nao ha ranking.
+export function hasFrequencyRanking(frequentItems) {
+  return frequentItems[MAX_FREQUENT_ITEMS]?.days !== frequentItems[0]?.days
+}
+
 export function getFrequentCatalogItems(catalog, frequentItems) {
   const itemById = new Map(
     catalog.flatMap((category) => category.items.map((item) => [item.id, item])),

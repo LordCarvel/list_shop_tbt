@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   HISTORY_DAYS,
   getFrequentCatalogItems,
+  hasFrequencyRanking,
   readFrequentItems,
   recordOrder,
 } from './orderHistory'
@@ -73,6 +74,20 @@ function readStoredContact(profile) {
   }
 }
 
+function readSkippedItemIds(storageKey) {
+  if (!storageKey) {
+    return []
+  }
+
+  try {
+    const itemIds = JSON.parse(window.localStorage.getItem(storageKey))
+
+    return Array.isArray(itemIds) ? itemIds : []
+  } catch {
+    return []
+  }
+}
+
 function normalizePhone(phone) {
   return phone.replace(/\D/g, '')
 }
@@ -141,6 +156,24 @@ function collectRequestedGroups(catalog, selections) {
   }, [])
 }
 
+function collectStockGroups(catalog, selections, skippedItemIds) {
+  return catalog
+    .map((category) => ({
+      title: category.title,
+      items: category.items
+        .filter((item) => !skippedItemIds.includes(item.id))
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          quantity:
+            formatQuantity(parseQuantity(selections[item.id]?.quantity ?? '')) ||
+            '0',
+          unit: item.unit ?? '',
+        })),
+    }))
+    .filter((group) => group.items.length)
+}
+
 function buildWhatsAppMessage(storeName, groups) {
   const lines = [`*LISTA ${storeName.toUpperCase()}*`]
 
@@ -173,8 +206,10 @@ function CategoryCard({
   items,
   onAdjust,
   onClear,
+  onToggleSkipped,
   onUpdate,
   selections,
+  skippedItemIds,
   status,
   title,
 }) {
@@ -201,12 +236,13 @@ function CategoryCard({
         {items.map((item) => {
           const quantity = selections[item.id]?.quantity ?? ''
           const numericQuantity = parseQuantity(quantity)
-          const isActive = hasRequestedQuantity(quantity)
+          const isSkipped = skippedItemIds.includes(item.id)
+          const isActive = hasRequestedQuantity(quantity) && !isSkipped
 
           return (
             <div
               key={item.id}
-              className={`item-row${isActive ? ' is-active' : ''}`}
+              className={`item-row${isActive ? ' is-active' : ''}${isSkipped ? ' is-skipped' : ''}`}
             >
               <div className="item-copy">
                 <div className="item-title-row">
@@ -215,11 +251,23 @@ function CategoryCard({
                     <span className="item-unit">{item.unit}</span>
                   ) : null}
                 </div>
-                <span className="item-hint">
-                  {isActive
-                    ? 'Entrara no pedido final.'
-                    : getItemHint(item)}
-                </span>
+                {onToggleSkipped ? (
+                  <label className="skip-field">
+                    <input
+                      type="checkbox"
+                      aria-label={`Nao enviar ${item.name}`}
+                      checked={isSkipped}
+                      onChange={() => onToggleSkipped(item.id)}
+                    />
+                    <span>Nao enviar</span>
+                  </label>
+                ) : (
+                  <span className="item-hint">
+                    {isActive
+                      ? 'Entrara no pedido final.'
+                      : getItemHint(item)}
+                  </span>
+                )}
               </div>
 
               <div className="quantity-controls">
@@ -263,13 +311,22 @@ function CategoryCard({
 }
 
 function ShoppingList({ profile, onSwitchProfile }) {
-  const { catalog, contactStorageKey, historyStorageKey } = profile
+  const {
+    catalog,
+    contactStorageKey,
+    countsStock = false,
+    historyStorageKey,
+    skippedStorageKey,
+  } = profile
   const [storeName, setStoreName] = useState(
     () => readStoredContact(profile).storeName,
   )
   const [phone, setPhone] = useState(() => readStoredContact(profile).phone)
   const [frequentItems, setFrequentItems] = useState(() =>
     readFrequentItems(historyStorageKey),
+  )
+  const [skippedItemIds, setSkippedItemIds] = useState(() =>
+    readSkippedItemIds(skippedStorageKey),
   )
   const [search, setSearch] = useState('')
   const [selections, setSelections] = useState(() =>
@@ -286,6 +343,21 @@ function ShoppingList({ profile, onSwitchProfile }) {
       return
     }
   }, [contactStorageKey, storeName, phone])
+
+  useEffect(() => {
+    if (!skippedStorageKey) {
+      return
+    }
+
+    try {
+      window.localStorage.setItem(
+        skippedStorageKey,
+        JSON.stringify(skippedItemIds),
+      )
+    } catch {
+      return
+    }
+  }, [skippedStorageKey, skippedItemIds])
 
   const totalItems = catalog.reduce(
     (sum, category) => sum + category.items.length,
@@ -312,12 +384,24 @@ function ShoppingList({ profile, onSwitchProfile }) {
     return categories
   }, [])
 
-  const frequentCatalogItems = getFrequentCatalogItems(catalog, frequentItems)
-  const requestedGroups = collectRequestedGroups(catalog, selections)
+  // Na contagem quase tudo e enviado todo dia: sem diferenca entre os itens,
+  // nao existe "mais pedido" para mostrar.
+  const frequentCatalogItems =
+    countsStock && !hasFrequencyRanking(frequentItems)
+      ? []
+      : getFrequentCatalogItems(catalog, frequentItems)
+  const requestedGroups = countsStock
+    ? collectStockGroups(catalog, selections, skippedItemIds)
+    : collectRequestedGroups(catalog, selections)
   const requestedItemsCount = requestedGroups.reduce(
     (sum, group) => sum + group.items.length,
     0,
   )
+  const filledItemsCount = catalog.reduce(
+    (sum, category) => sum + countRequested(category.items),
+    0,
+  )
+  const skippedItemsCount = totalItems - requestedItemsCount
   const visibleItemsCount = filteredCatalog.reduce(
     (sum, category) => sum + category.visibleItems.length,
     0,
@@ -335,6 +419,24 @@ function ShoppingList({ profile, onSwitchProfile }) {
     return items.filter((item) =>
       hasRequestedQuantity(selections[item.id]?.quantity ?? ''),
     ).length
+  }
+
+  function getCategoryStatus(items) {
+    if (!countsStock) {
+      return `${countRequested(items)} itens com quantidade`
+    }
+
+    const sentItems = items.filter((item) => !skippedItemIds.includes(item.id))
+
+    return `${sentItems.length} de ${items.length} itens vao na lista`
+  }
+
+  function toggleSkipped(itemId) {
+    setSkippedItemIds((currentItemIds) =>
+      currentItemIds.includes(itemId)
+        ? currentItemIds.filter((currentItemId) => currentItemId !== itemId)
+        : [...currentItemIds, itemId],
+    )
   }
 
   function updateQuantity(itemId, quantity) {
@@ -382,7 +484,7 @@ function ShoppingList({ profile, onSwitchProfile }) {
 
   function handleSwitchProfile() {
     if (
-      requestedItemsCount &&
+      filledItemsCount &&
       !window.confirm('Trocar de perfil apaga as quantidades preenchidas. Continuar?')
     ) {
       return
@@ -398,7 +500,11 @@ function ShoppingList({ profile, onSwitchProfile }) {
     }
 
     if (!requestedItemsCount) {
-      window.alert('Preencha pelo menos uma quantidade maior que zero.')
+      window.alert(
+        countsStock
+          ? 'Todos os itens estao marcados para nao enviar.'
+          : 'Preencha pelo menos uma quantidade maior que zero.',
+      )
       return
     }
 
@@ -414,7 +520,9 @@ function ShoppingList({ profile, onSwitchProfile }) {
 
   const cardProps = {
     selections,
+    skippedItemIds,
     onAdjust: adjustQuantity,
+    onToggleSkipped: countsStock ? toggleSkipped : null,
     onUpdate: updateQuantity,
   }
 
@@ -435,8 +543,9 @@ function ShoppingList({ profile, onSwitchProfile }) {
             </div>
             <h1>Lista de compras</h1>
             <p className="topbar-note">
-              Use os botoes de + e - ou digite a quantidade. O que for maior
-              que zero entra no pedido.
+              {countsStock
+                ? 'Informe quanto tem de cada item. O zero tambem vai na lista. Marque "Nao enviar" no que nao precisa.'
+                : 'Use os botoes de + e - ou digite a quantidade. O que for maior que zero entra no pedido.'}
             </p>
           </div>
 
@@ -473,7 +582,9 @@ function ShoppingList({ profile, onSwitchProfile }) {
           </div>
 
           <div className="topbar-meta">
-            <span className="meta-chip">{requestedItemsCount} itens no pedido</span>
+            <span className="meta-chip">
+              {requestedItemsCount} itens {countsStock ? 'na lista' : 'no pedido'}
+            </span>
             <span className="meta-chip">
               {query
                 ? `${visibleItemsCount} resultados`
@@ -500,7 +611,7 @@ function ShoppingList({ profile, onSwitchProfile }) {
               <CategoryCard
                 key={category.title}
                 title={category.title}
-                status={`${countRequested(category.items)} itens com quantidade`}
+                status={getCategoryStatus(category.items)}
                 items={category.visibleItems}
                 canClear={countRequested(category.items) > 0}
                 onClear={() => clearCategory(category.items)}
@@ -521,11 +632,18 @@ function ShoppingList({ profile, onSwitchProfile }) {
             <strong>
               {requestedItemsCount
                 ? `${requestedItemsCount} itens prontos para envio`
-                : 'Nenhum item no pedido'}
+                : countsStock
+                  ? 'Nenhum item na lista'
+                  : 'Nenhum item no pedido'}
             </strong>
             <span>
+              {skippedItemsCount > 0 && countsStock
+                ? `${skippedItemsCount} marcados para nao enviar. `
+                : ''}
               {!requestedItemsCount
-                ? 'Preencha as quantidades que precisam ser compradas.'
+                ? countsStock
+                  ? 'Desmarque os itens que precisam ir na lista.'
+                  : 'Preencha as quantidades que precisam ser compradas.'
                 : sanitizedPhone
                   ? `Mensagem pronta para ${sanitizedPhone}.`
                   : 'Informe o WhatsApp para liberar o envio.'}
@@ -537,7 +655,7 @@ function ShoppingList({ profile, onSwitchProfile }) {
               type="button"
               className="ghost-button"
               onClick={handleResetSelections}
-              disabled={!requestedItemsCount}
+              disabled={!filledItemsCount}
             >
               Zerar tudo
             </button>
